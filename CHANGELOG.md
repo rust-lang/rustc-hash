@@ -9,17 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.1.4](https://github.com/rust-lang/rustc-hash/compare/v2.1.3...v2.1.4) - 2026-12-04
 
-### Other
+- [Improve quality on 32 bit](https://github.com/rust-lang/rustc-hash/pull/85)
+- Fix tests on architectures without wide multiplication
+- Improve CI and publishing setup for better security
 
-- Xor the hash with its 15-bit rotation in the 32-bit finalizer
-- Match the bytes test to the multiply_mix switch
-- Restrict GitHub Actions token permissions
-- Replace `dtolnay/rust-toolchain` with `rustup`
-- Pin `actions/checkout` to 4.4.0 hash
-- Fix pin comment for `release-plz/action`
-- Check GitHub org to avoid failing on forks
-- Add publish environment
-- Configure trusted publishing via release-plz
 # 2.1.3
 
 - [Use derive_const to fix `feature = "nightly"` build](https://github.com/rust-lang/rustc-hash/pull/77)
