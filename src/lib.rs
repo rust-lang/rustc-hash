@@ -194,25 +194,27 @@ const SEED1: u64 = 0x243f6a8885a308d3;
 const SEED2: u64 = 0x13198a2e03707344;
 const PREVENT_TRIVIAL_ZERO_COLLAPSE: u64 = 0xa4093822299f31d0;
 
+// The wide code path in multiply_mix is only fast if 64-bit to 128-bit widening
+// multiplication is supported by the architecture. Most 64-bit
+// architectures except SPARC64 and Wasm64 support it. However, the target
+// pointer width doesn't always indicate that we are dealing with a 64-bit
+// architecture, as there are ABIs that reduce the pointer width, especially
+// on AArch64 and x86-64. WebAssembly (regardless of pointer width) supports
+// 64-bit to 128-bit widening multiplication with the `wide-arithmetic`
+// proposal.
+const FAST_WIDE_MUL: bool = cfg!(any(
+    all(
+        target_pointer_width = "64",
+        not(any(target_arch = "sparc64", target_arch = "wasm64")),
+    ),
+    target_arch = "aarch64",
+    target_arch = "x86_64",
+    all(target_family = "wasm", target_feature = "wide-arithmetic"),
+));
+
 #[inline]
 fn multiply_mix(x: u64, y: u64) -> u64 {
-    // The following code path is only fast if 64-bit to 128-bit widening
-    // multiplication is supported by the architecture. Most 64-bit
-    // architectures except SPARC64 and Wasm64 support it. However, the target
-    // pointer width doesn't always indicate that we are dealing with a 64-bit
-    // architecture, as there are ABIs that reduce the pointer width, especially
-    // on AArch64 and x86-64. WebAssembly (regardless of pointer width) supports
-    // 64-bit to 128-bit widening multiplication with the `wide-arithmetic`
-    // proposal.
-    if cfg!(any(
-        all(
-            target_pointer_width = "64",
-            not(any(target_arch = "sparc64", target_arch = "wasm64")),
-        ),
-        target_arch = "aarch64",
-        target_arch = "x86_64",
-        all(target_family = "wasm", target_feature = "wide-arithmetic"),
-    )) {
+    if FAST_WIDE_MUL {
         // We compute the full u64 x u64 -> u128 product, this is a single mul
         // instruction on x86-64, one mul plus one mulhi on ARM64.
         let full = (x as u128).wrapping_mul(y as u128);
@@ -434,14 +436,33 @@ mod tests {
 
     #[test]
     fn bytes() {
-        test_hash! {
-            hash(HashBytes(&[])) == if B32 { 2673204745 } else { 17606491139363777937 },
-            hash(HashBytes(&[0])) == if B32 { 2948228584 } else { 5448590020104574886 },
-            hash(HashBytes(&[0, 0, 0, 0, 0, 0])) == if B32 { 3223252423 } else { 16766921560080789783 },
-            hash(HashBytes(&[1])) == if B32 { 2943445104 } else { 5922447956811044110 },
-            hash(HashBytes(&[2])) == if B32 { 1055423297 } else { 5229781508510959783 },
-            hash(HashBytes(b"uwu")) == if B32 { 2699662140 } else { 7168164714682931527 },
-            hash(HashBytes(b"These are some bytes for testing rustc_hash.")) == if B32 { 2303640537 } else { 2349210501944688211 },
+        // hash_bytes switches on FAST_WIDE_MUL, not on the pointer width (sparc64,
+        // wasm64, x32 differ), so its output is checked on its own.
+        let cases: [(&'static [u8], u64, u64); 7] = [
+            (&[], 13552182361643986041, 6398219332485446074),
+            (&[0], 13552182361643986040, 6398219332485446075),
+            (
+                &[0, 0, 0, 0, 0, 0],
+                13552182361643986047,
+                6398219332485446076,
+            ),
+            (&[1], 10580924555875936714, 4607226525311460241),
+            (&[2], 6965475327902951178, 1379587498573403527),
+            (b"uwu", 17880280339105047313, 16238018358461043465),
+            (
+                b"These are some bytes for testing rustc_hash.",
+                3973471250924914435,
+                2391387098213800332,
+            ),
+        ];
+
+        for (bytes, wide, narrow) in cases {
+            let expected = if crate::FAST_WIDE_MUL { wide } else { narrow };
+            assert_eq!(crate::hash_bytes(bytes), expected);
+            assert_eq!(
+                FxBuildHasher.hash_one(HashBytes(bytes)),
+                FxBuildHasher.hash_one(expected)
+            );
         }
     }
 
