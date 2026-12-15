@@ -285,8 +285,7 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
         }
     } else {
         // Handle bulk (can partially overlap with suffix).
-        let mut bulk = &bytes[..(len - 1)];
-        while let Some((chunk, rest)) = bulk.split_first_chunk::<16>() {
+        for chunk in bytes[..len - 1].chunks_exact(16) {
             let x = u64::from_le_bytes((&chunk[..8]).try_into().unwrap());
             let y = u64::from_le_bytes((&chunk[8..]).try_into().unwrap());
 
@@ -299,7 +298,6 @@ fn hash_bytes(bytes: &[u8]) -> u64 {
             let t = multiply_mix(s0 ^ x, PREVENT_TRIVIAL_ZERO_COLLAPSE ^ y);
             s0 = s1;
             s1 = t;
-            bulk = rest;
         }
 
         let suffix = &bytes[len - 16..];
