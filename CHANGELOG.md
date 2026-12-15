@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.5](https://github.com/rust-lang/rustc-hash/compare/v2.1.4...v2.1.5) - 2026-12-15
+
+### Other
+
+- Use `chunks_exact` for hashing
+
 ## [2.1.4](https://github.com/rust-lang/rustc-hash/compare/v2.1.3...v2.1.4) - 2026-12-04
 
 - [Improve quality on 32 bit](https://github.com/rust-lang/rustc-hash/pull/85)
